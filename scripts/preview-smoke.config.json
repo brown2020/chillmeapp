@@ -1,0 +1,8 @@
+{
+  "session": {
+    "path": "/api/auth/session",
+    "body": {
+      "idToken": "{{ID_TOKEN}}"
+    }
+  }
+}
