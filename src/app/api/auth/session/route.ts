@@ -3,6 +3,7 @@ import { adminAuth } from "@/backend/lib/firebase";
 import {
   createSessionCookie,
   revokeSessionCookie,
+  verifySessionCookieValue,
 } from "@/backend/services/server-auth";
 import { getSessionCookieName, isSameOriginRequest } from "@/utils/auth-routes";
 
@@ -21,6 +22,22 @@ function rejectCrossOrigin(request: NextRequest) {
     return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
   }
   return null;
+}
+
+export async function GET(request: NextRequest) {
+  const sessionCookie = request.cookies.get(getSessionCookieName())?.value;
+  const session = sessionCookie
+    ? await verifySessionCookieValue(sessionCookie)
+    : null;
+  const headers = { "Cache-Control": "no-store" };
+
+  if (!session) {
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 401, headers },
+    );
+  }
+  return NextResponse.json({ uid: session.uid }, { headers });
 }
 
 export async function POST(request: NextRequest) {

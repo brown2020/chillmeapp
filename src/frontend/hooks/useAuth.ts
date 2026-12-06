@@ -16,7 +16,7 @@ import {
 import { useToast } from "@frontend/hooks";
 import {
   clearSessionCookie,
-  syncSessionCookie,
+  ensureSessionCookie,
 } from "@/frontend/services/session-client";
 
 function authCode(err: unknown): string | undefined {
@@ -41,8 +41,9 @@ export const useAuth = () => {
   const setLoggedInState = useCallback(
     async (authUser: User) => {
       try {
-        const idToken = await authUser.getIdToken();
-        await syncSessionCookie(idToken);
+        await ensureSessionCookie(authUser.uid, (forceRefresh) =>
+          authUser.getIdToken(forceRefresh),
+        );
       } catch (error) {
         logAuthFailure("session-sync", error);
         await clearSessionCookie();

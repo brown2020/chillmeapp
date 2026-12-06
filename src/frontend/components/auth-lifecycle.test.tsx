@@ -38,7 +38,7 @@ vi.mock("@/frontend/services/auth", () => ({
 
 vi.mock("@/frontend/services/session-client", () => ({
   clearSessionCookie: () => authApi.clearSessionCookie(),
-  syncSessionCookie: (token: string) => authApi.syncSessionCookie(token),
+  ensureSessionCookie: (uid: string) => authApi.syncSessionCookie(uid),
 }));
 
 vi.mock("next/navigation", () => ({

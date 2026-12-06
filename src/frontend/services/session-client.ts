@@ -25,6 +25,52 @@ export async function syncSessionCookie(idToken: string): Promise<void> {
   }
 }
 
+/** uid of this browser's valid server session, or null if there is none. */
+export async function getSessionUid(): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout("/api/auth/session", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { uid?: unknown };
+    return typeof body.uid === "string" ? body.uid : null;
+  } catch {
+    return null;
+  }
+}
+
+const pendingSessions = new Map<string, Promise<void>>();
+
+/**
+ * Makes sure the server session cookie belongs to `uid`. Identity Toolkit
+ * rejects repeated session exchanges of one cached ID token with
+ * TOKEN_EXPIRED, so this exchanges only when no valid session exists, shares
+ * one exchange between concurrent callers, and retries once with a freshly
+ * minted token.
+ */
+export function ensureSessionCookie(
+  uid: string,
+  getIdToken: (forceRefresh?: boolean) => Promise<string>,
+): Promise<void> {
+  const pending = pendingSessions.get(uid);
+  if (pending) return pending;
+
+  const session = (async () => {
+    if ((await getSessionUid()) === uid) return;
+    try {
+      await syncSessionCookie(await getIdToken());
+    } catch {
+      await syncSessionCookie(await getIdToken(true));
+    }
+  })().finally(() => {
+    pendingSessions.delete(uid);
+  });
+  pendingSessions.set(uid, session);
+  return session;
+}
+
 export async function clearSessionCookie(): Promise<void> {
   try {
     await fetchWithTimeout("/api/auth/session", {
