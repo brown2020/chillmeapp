@@ -297,9 +297,12 @@ async function runUi(ui, gateJar) {
           }
         }
         if (p.anyVisible) {
-          const sel = p.anyVisible.map((i) => i.selector).join(", ");
+          // Selector engines like text= cannot be joined with commas.
+          const any = p.anyVisible
+            .map((i) => page.locator(i.selector))
+            .reduce((a, b) => a.or(b));
           try {
-            await page.locator(sel).first().waitFor({ state: "visible" });
+            await any.first().waitFor({ state: "visible" });
           } catch {
             missingItems.push(p.anyVisible.map((i) => i.label).join(" or "));
           }
