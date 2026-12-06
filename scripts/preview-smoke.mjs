@@ -487,7 +487,7 @@ try {
     const v = await verify(res, {
       status: c.expect,
       location: c.location,
-      contains: c.contains,
+      contains: fill(c.contains, vars),
     });
     record("signed-in", name, v.ok, v.detail);
 

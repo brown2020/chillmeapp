@@ -8,6 +8,18 @@
   },
   "checks": [
     {
+      "path": "/api/auth/session",
+      "auth": "cookie",
+      "expect": [200],
+      "contains": "\"uid\":\"{{UID}}\"",
+      "note": "session belongs to the QA user",
+      "signedOut": [401],
+      "signedOutContains": "Unauthorized",
+      "forged": {
+        "status": [401]
+      }
+    },
+    {
       "path": "/live",
       "auth": "cookie",
       "expect": [200],
