@@ -259,7 +259,9 @@ async function runUi(ui, gateJar) {
     page.on("requestfailed", (r) => {
       const u = new URL(r.url());
       if (u.origin === origin && u.pathname === sessionPath)
-        trace.push(`${stamp()} ${r.request().method()} session failed`);
+        trace.push(
+          `${stamp()} ${r.method()} session failed ${r.failure()?.errorText ?? ""}`,
+        );
     });
     page.on("framenavigated", (f) => {
       if (f === page.mainFrame()) trace.push(`${stamp()} at ${at(page)}`);
