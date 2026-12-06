@@ -3,6 +3,126 @@
     "path": "/api/auth/session",
     "body": {
       "idToken": "{{ID_TOKEN}}"
+    },
+    "signedOut": [401]
+  },
+  "checks": [
+    {
+      "path": "/live",
+      "auth": "cookie",
+      "expect": [200],
+      "contains": "Start a meeting real quick",
+      "note": "proxy accepts the session cookie",
+      "signedOut": [307],
+      "signedOutLocation": "/auth/signin?callbackUrl=%2Flive",
+      "forged": {
+        "status": [307],
+        "location": "/auth/signin?callbackUrl=%2Flive",
+        "clearsSession": true
+      }
+    },
+    {
+      "path": "/profile",
+      "auth": "cookie",
+      "expect": [200],
+      "note": "proxy accepts the session cookie",
+      "signedOut": [307],
+      "signedOutLocation": "/auth/signin?callbackUrl=%2Fprofile",
+      "forged": {
+        "status": [307],
+        "location": "/auth/signin?callbackUrl=%2Fprofile",
+        "clearsSession": true
+      }
+    },
+    {
+      "path": "/past-meetings",
+      "auth": "cookie",
+      "expect": [200],
+      "note": "proxy accepts the session cookie",
+      "signedOut": [307],
+      "signedOutLocation": "/auth/signin?callbackUrl=%2Fpast-meetings",
+      "forged": {
+        "status": [307],
+        "location": "/auth/signin?callbackUrl=%2Fpast-meetings",
+        "clearsSession": true
+      }
+    },
+    {
+      "path": "/auth/signin",
+      "auth": "cookie",
+      "expect": [307],
+      "location": "/live",
+      "note": "signed-in user is sent to /live",
+      "signedOut": [200],
+      "forged": {
+        "status": [200]
+      }
     }
+  ],
+  "ui": {
+    "signIn": {
+      "path": "/auth/signin",
+      "email": "#email",
+      "password": "#password",
+      "submit": "form button[type=submit]",
+      "landing": "/live"
+    },
+    "pages": [
+      {
+        "path": "/live",
+        "note": "create-meeting form",
+        "visible": [
+          {
+            "selector": "label[for=password-protect]",
+            "label": "password-protect switch"
+          },
+          {
+            "selector": "form button:text-is(\"Join\")",
+            "label": "Join button"
+          }
+        ]
+      },
+      {
+        "path": "/profile",
+        "note": "account and credits from getCreditsCheckoutState",
+        "waitGone": "Loading profile...",
+        "visible": [
+          {
+            "selector": "p:has-text(\"Email:\"):has-text(\"{{E2E_EMAIL}}\")",
+            "label": "the QA user's email"
+          },
+          {
+            "selector": "text=Available credits in your account",
+            "label": "credits balance"
+          }
+        ]
+      },
+      {
+        "path": "/past-meetings",
+        "note": "host history from getPastMeetings",
+        "waitGone": "Loading meetings...",
+        "anyVisible": [
+          {
+            "selector": "text=No past meetings yet.",
+            "label": "empty history"
+          },
+          {
+            "selector": "dt:text-is(\"Created\")",
+            "label": "meeting cards"
+          }
+        ]
+      }
+    ],
+    "signedOut": [
+      {
+        "path": "/past-meetings",
+        "note": "fresh browser is sent to sign-in",
+        "landing": "/auth/signin?callbackUrl=%2Fpast-meetings",
+        "visible": {
+          "selector": "#email",
+          "label": "the sign-in form"
+        }
+      }
+    ]
   }
 }

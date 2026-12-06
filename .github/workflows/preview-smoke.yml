@@ -1,7 +1,8 @@
 name: Preview smoke
 
 # Pre-main gate: signs in with the shared E2E test login and calls real
-# signed-in server routes on this commit's Vercel preview. Never skips.
+# signed-in server routes on this commit's Vercel preview, then signs in
+# through the real UI in Chromium and checks signed-in-only pages. Never skips.
 
 on:
   push:
@@ -27,6 +28,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+      # No secrets are in scope for install steps.
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium for the browser checks
+        run: npx playwright install --with-deps chromium
       - name: Wait for the Vercel preview of this commit
         id: preview
         env:
