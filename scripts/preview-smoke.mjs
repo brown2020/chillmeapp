@@ -240,10 +240,32 @@ async function runUi(ui, gateJar) {
     const ctx = await newContext();
     const page = await ctx.newPage();
     const serverErrors = [];
-    page.on("response", (r) => {
-      if (r.status() >= 500 && r.url().startsWith(origin))
-        serverErrors.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    // Failure context only: app auth log codes and session-route traffic.
+    const trace = [];
+    const started = Date.now();
+    const stamp = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
+    const sessionPath = cfg.session?.path;
+    page.on("console", (m) => {
+      const t = m.text();
+      if (t.startsWith("[auth]")) trace.push(`${stamp()} ${t.slice(0, 80)}`);
     });
+    page.on("response", (r) => {
+      const u = new URL(r.url());
+      if (r.status() >= 500 && u.origin === origin)
+        serverErrors.push(`${r.status()} ${u.pathname}`);
+      if (u.origin === origin && u.pathname === sessionPath)
+        trace.push(`${stamp()} ${r.request().method()} session ${r.status()}`);
+    });
+    page.on("requestfailed", (r) => {
+      const u = new URL(r.url());
+      if (u.origin === origin && u.pathname === sessionPath)
+        trace.push(`${stamp()} ${r.request().method()} session failed`);
+    });
+    page.on("framenavigated", (f) => {
+      if (f === page.mainFrame()) trace.push(`${stamp()} at ${at(page)}`);
+    });
+    const withTrace = (detail) =>
+      `${detail}; trace: ${trace.join(" | ") || "(empty)"}`;
 
     const si = ui.signIn;
     let signedIn = false;
@@ -261,14 +283,14 @@ async function runUi(ui, gateJar) {
         signedIn,
         signedIn
           ? `landed on ${at(page)} with the session cookie`
-          : "no session cookie after sign-in",
+          : withTrace("no session cookie after sign-in"),
       );
     } catch {
       record(
         "setup",
         "UI sign-in",
         false,
-        `did not reach ${si.landing} (at ${at(page)})`,
+        withTrace(`did not reach ${si.landing} (at ${at(page)})`),
       );
     }
 
@@ -278,7 +300,12 @@ async function runUi(ui, gateJar) {
       try {
         await page.goto(base + p.path);
         if (at(page) !== p.path) {
-          record("signed-in", name, false, `redirected to ${at(page)}`);
+          record(
+            "signed-in",
+            name,
+            false,
+            withTrace(`redirected to ${at(page)}`),
+          );
           continue;
         }
         if (p.waitGone)
@@ -319,11 +346,16 @@ async function runUi(ui, gateJar) {
           name,
           problems.length === 0,
           problems.length
-            ? problems.join(", ")
+            ? withTrace(`${problems.join(", ")}, ended at ${at(page)}`)
             : `shows ${[...(p.visible || []), ...(p.anyVisible ? [{ label: p.anyVisible.map((i) => i.label).join(" or ") }] : [])].map((i) => i.label).join(", ")}`,
         );
       } catch {
-        record("signed-in", name, false, `page did not load (at ${at(page)})`);
+        record(
+          "signed-in",
+          name,
+          false,
+          withTrace(`page did not load (at ${at(page)})`),
+        );
       }
     }
     await ctx.close();
